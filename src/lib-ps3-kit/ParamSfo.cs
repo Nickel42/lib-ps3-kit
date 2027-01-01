@@ -27,6 +27,32 @@ public sealed class ParamSfo
     /// <summary>The magic every PARAM.SFO starts with.</summary>
     public static ReadOnlySpan<byte> Magic => "\0PSF"u8;
 
+    /// <summary>
+    /// Changes a text value in a PARAM.SFO's bytes, in place. False (and nothing changed) when the key isn't there or
+    /// the value doesn't fit the room it has.
+    /// </summary>
+    internal static bool TrySetText(Span<byte> data, string key, string text)
+    {
+        if (TryParse(data)?.Text(key) is null) return false;
+        var (keyTable, dataTable) = ((int)BinaryPrimitives.ReadUInt32LittleEndian(data[8..]), (int)BinaryPrimitives.ReadUInt32LittleEndian(data[12..]));
+        var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
+        var name = Encoding.ASCII.GetBytes(key + "\0");
+        var value = Encoding.UTF8.GetBytes(text + "\0");
+        for (var i = 0; i < count; i++)
+        {
+            var e = data.Slice(20 + i * 16, 16);
+            if (!data[(keyTable + BinaryPrimitives.ReadUInt16LittleEndian(e))..].StartsWith(name)) continue;
+            var room = (int)BinaryPrimitives.ReadUInt32LittleEndian(e[8..]);
+            var at = dataTable + (int)BinaryPrimitives.ReadUInt32LittleEndian(e[12..]);
+            if (value.Length > room || at + room > data.Length) return false;
+            data.Slice(at, room).Clear();
+            value.CopyTo(data[at..]);
+            BinaryPrimitives.WriteUInt32LittleEndian(e[4..], (uint)value.Length);
+            return true;
+        }
+        return false;
+    }
+
     public static ParamSfo? TryRead(Stream stream)
     {
         if (stream.Length is < 20 or > MaxSize) return null;

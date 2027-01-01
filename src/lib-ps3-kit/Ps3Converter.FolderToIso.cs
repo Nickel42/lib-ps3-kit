@@ -25,11 +25,23 @@ public static partial class Ps3Converter
         using (var s = File.OpenRead(sfoPath)) sfo = ParamSfo.TryRead(s);
         var titleId = DiscTitleId(sfo?.TitleId);
 
+        RefuseInside(source, output);
+        return BuildImage(Scan(source, options.IncludeUpdate, token), titleId, sfo, output, options, report, token);
+    }
+
+    private static void RefuseInside(string source, string output)
+    {
         var final = Path.GetFullPath(output);
         var inside = Path.TrimEndingDirectorySeparator(source) + Path.DirectorySeparatorChar;
         if (final.StartsWith(inside, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("The ISO can't go inside the folder it's made from.", nameof(output));
-        var root = Scan(source, options.IncludeUpdate, token);
+    }
+
+    /// <summary>Writes the tree <paramref name="root"/> as a decrypted disc image, then checks it (see <see cref="FolderToIso"/>).</summary>
+    private static Ps3Result BuildImage(IsoNode root, string? titleId, ParamSfo? sfo, string output, Ps3Options options,
+        IProgress<OperationProgress> report, CancellationToken token)
+    {
+        var final = Path.GetFullPath(output);
         var layout = Iso9660Writer.Build(root, titleId, options.MaxExtentSize, options.MadeAt ?? DateTime.UtcNow);
         PrepareOutput(final, options.Overwrite, isFolder: false);
         var partial = final + ".partial";

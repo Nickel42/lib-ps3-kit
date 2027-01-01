@@ -24,7 +24,7 @@ public static partial class Ps3Converter
         private long _position;
         private int _file = -1;  // the file being read, by index in layout.Files
         private bool _inFile;    // its bytes are being read (from _input or _data)
-        private FileStream? _input;
+        private Stream? _input;
         private byte[]? _data;   // a small file read ahead, from the pool
         private int _dataAt;
         private int _nextAhead;  // the next file to think about reading ahead
@@ -112,7 +112,7 @@ public static partial class Ps3Converter
                 _data = task.GetAwaiter().GetResult();
                 _dataAt = 0;
             }
-            else _input = new FileStream(file.Source, FileMode.Open, FileAccess.Read, FileShare.Read, 0, FileOptions.SequentialScan);
+            else _input = file.Open(FileOptions.SequentialScan);
         }
 
         /// <summary>Starts reading the small files after the current one, keeping a few on the way.</summary>
@@ -141,7 +141,7 @@ public static partial class Ps3Converter
             var data = ArrayPool<byte>.Shared.Rent(size);
             try
             {
-                using var s = new FileStream(file.Source, FileMode.Open, FileAccess.Read, FileShare.Read, 0);
+                using var s = file.Open();
                 if (s.ReadAtLeast(data.AsSpan(0, size), size, throwOnEndOfStream: false) < size) throw Shorter(file);
                 return data;
             }
