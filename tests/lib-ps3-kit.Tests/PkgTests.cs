@@ -110,6 +110,7 @@ public class PkgTests
         Assert.Equal(patched, File.ReadAllBytes(Path.Combine(output, "USRDIR", "EBOOT.BIN")));
         Assert.Equal(Big, File.ReadAllBytes(Path.Combine(output, "USRDIR", "data", "big.dat")));
         Assert.Equal([1, 2], File.ReadAllBytes(Path.Combine(output, "USRDIR", "new.dat")));
+        Assert.DoesNotContain("usrdir", Directory.GetDirectories(output).Select(Path.GetFileName)); // the game's spelling, once
 
         using var disc = Ps3Disc.Open(Ps3Converter.PkgToInstallIso([game, update], dir.Combine("game.iso")).Output);
         using var second = disc.FileSystem.OpenFile(disc.FileSystem.Find("PS3_GAME/PKGDIR/PKG02/INSTALL.PKG")!);

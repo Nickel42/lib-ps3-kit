@@ -32,6 +32,19 @@ public static partial class Ps3Converter
             .GroupBy(f => f.Entry.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.Last())
             .OrderBy(f => f.Index).ThenBy(f => f.Entry.Offset).ToList();
         var folders = packages.SelectMany(p => p.Entries).Where(e => e.IsDirectory).ToList();
+        // A path an update spells in another case is still the game's: one file, by its first spelling, on a case-sensitive disk too.
+        var spelled = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string Spelled(string path)
+        {
+            var at = "";
+            foreach (var name in path.Split('/'))
+            {
+                var next = at.Length == 0 ? name : $"{at}/{name}";
+                if (!spelled.TryGetValue(next, out at!)) spelled[next] = at = next;
+            }
+            return at;
+        }
+        foreach (var e in packages.SelectMany(p => p.Entries)) Spelled(e.Path);
 
         var final = Path.GetFullPath(outputFolder);
         PrepareOutput(final, options.Overwrite, isFolder: true);
@@ -41,13 +54,13 @@ public static partial class Ps3Converter
         try
         {
             Directory.CreateDirectory(partial);
-            foreach (var f in folders) Directory.CreateDirectory(SafeJoin(partial, f.Path));
+            foreach (var f in folders) Directory.CreateDirectory(SafeJoin(partial, Spelled(f.Path)));
             byte[] a = new byte[options.ChunkSize], b = new byte[options.ChunkSize];
             var hashes = new Dictionary<Ps3PkgEntry, byte[]>();
             foreach (var (from, _, f) in files)
             {
                 token.ThrowIfCancellationRequested();
-                var path = SafeJoin(partial, f.Path);
+                var path = SafeJoin(partial, Spelled(f.Path));
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 using var input = from.OpenFile(f);
                 using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
@@ -64,7 +77,7 @@ public static partial class Ps3Converter
                 long read = 0;
                 foreach (var (_, _, f) in files)
                 {
-                    using var s = new FileStream(SafeJoin(partial, f.Path), FileMode.Open, FileAccess.Read, FileShare.Read, 0, FileOptions.SequentialScan);
+                    using var s = new FileStream(SafeJoin(partial, Spelled(f.Path)), FileMode.Open, FileAccess.Read, FileShare.Read, 0, FileOptions.SequentialScan);
                     if (s.Length != f.Size || !HashOf(s, f.Size, a, b, n => report.Report(new(OperationStage.Verifying, read += n, total)), token).AsSpan().SequenceEqual(hashes[f]))
                         problems.Add($"{f.Path} doesn't read back as written");
                 }
