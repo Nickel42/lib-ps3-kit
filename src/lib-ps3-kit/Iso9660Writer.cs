@@ -14,6 +14,54 @@ internal sealed class IsoNode
     public DateTime Time { get; init; }
     public List<IsoNode> Children { get; } = [];
 
+    /// <summary>Opens the file's bytes when they aren't a file at <see cref="Source"/> (part of another image, or made here).</summary>
+    public Func<Stream>? Reader { get; init; }
+
+    public Stream Open(FileOptions options = FileOptions.None) =>
+        Reader?.Invoke() ?? new FileStream(Source, FileMode.Open, FileAccess.Read, FileShare.Read, 0, options);
+
+    public static IsoNode Root(DateTime time) => Folder("", "", time);
+
+    public static IsoNode Folder(string name, string discPath, DateTime time) =>
+        new() { Name = name, Source = "", DiscPath = discPath, IsDirectory = true, Time = time };
+
+    public static IsoNode FromBytes(byte[] data, DateTime time) =>
+        new() { Name = "", Source = "", DiscPath = "", Size = data.Length, Time = time, Reader = () => new MemoryStream(data, writable: false) };
+
+    public static IsoNode FromFile(string path)
+    {
+        var info = new FileInfo(path);
+        return new() { Name = "", Source = info.FullName, DiscPath = "", Size = info.Length, Time = info.LastWriteTimeUtc };
+    }
+
+    /// <summary>The child named <paramref name="name"/>, whatever its case.</summary>
+    public IsoNode? Child(string name) => Children.Find(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Puts <paramref name="file"/>'s data at <paramref name="path"/> below this folder, making the folders on the way.
+    /// A file already there is replaced and keeps its name's case. Returns whether one was.
+    /// </summary>
+    public bool Put(string path, IsoNode file)
+    {
+        var node = this;
+        var parts = path.Split('/');
+        foreach (var part in parts[..^1])
+        {
+            var next = node.Child(part);
+            if (next is null) node.Children.Add(next = Folder(part, node.PathOf(part), file.Time));
+            else if (!next.IsDirectory) throw new Ps3Exception(Ps3Error.BadFilesystem, $"{path} needs a folder where the disc has the file {next.DiscPath}.");
+            node = next;
+        }
+        var old = node.Child(parts[^1]);
+        if (old is { IsDirectory: true }) throw new Ps3Exception(Ps3Error.BadFilesystem, $"{path} is a file, but the disc has a folder of that name.");
+        var name = old?.Name ?? parts[^1];
+        if (old is not null) node.Children.Remove(old);
+        node.Children.Add(new() { Name = name, DiscPath = node.PathOf(name), Source = file.Source, Reader = file.Reader, Size = file.Size, Time = file.Time });
+        return old is not null;
+    }
+
+    private string PathOf(string child) => DiscPath.Length == 0 ? child : DiscPath + "/" + child;
+
     // Filled in by the layout.
     internal byte[] PrimaryName = [], JolietName = [];
     internal string PrimaryPath = "";

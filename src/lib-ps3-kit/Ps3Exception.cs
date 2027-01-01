@@ -13,6 +13,8 @@ public enum Ps3Error
     BadKey,
     /// <summary>The ISO 9660 filesystem is damaged or holds something unsafe to extract.</summary>
     BadFilesystem,
+    /// <summary>A .pkg isn't a PS3 package, is damaged or incomplete, or can't be used this way.</summary>
+    BadPackage,
     /// <summary>The output already exists and overwriting wasn't allowed.</summary>
     OutputExists,
     /// <summary>The written output didn't read back the same.</summary>

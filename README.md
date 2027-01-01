@@ -19,6 +19,8 @@ It targets `net8.0` and `net10.0` and is marked trim- and AOT-compatible.
 | Decrypted ISO | `Ps3Converter.ToDecryptedIso` |
 | JB folder | `Ps3Converter.ToJbFolder`, optionally without `PS3_UPDATE` |
 | Folder to ISO | `Ps3Converter.FolderToIso`: a JB folder back into a decrypted ISO (ISO 9660 + Joliet, files over 4 GiB in several extents), checked by reading every file back |
+| Packages | `Ps3Pkg.Open` reads a .pkg; `Ps3Converter.PkgToFolder` unpacks it as it would install, `PkgToInstallIso` makes an install disc of a game's (for RPCS3). Files under a license stay encrypted: they need their .rap |
+| Updates, DLC, mods | `Ps3Converter.AddToIso` puts them into a game's ISO: packages in `PS3_EXTRA`, which RPCS3 installs on the first boot, mod files over the disc's own |
 | Re-encrypt | `Ps3Converter.ToEncryptedIso` gives back the Redump image exactly |
 | Verify | The output is read back and compared with the SHA-1 of what was written; a decrypted output must no longer look encrypted, and a JB folder's `EBOOT.BIN` must be a decrypted SELF |
 | Safety | Output is written to `<output>.partial` and renamed only once checked; unsafe names on the disc (`..`, separators) are refused |
